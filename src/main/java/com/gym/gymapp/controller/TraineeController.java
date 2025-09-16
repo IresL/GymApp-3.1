@@ -24,7 +24,13 @@ public class TraineeController {
     @ApiOperation("Trainee registration")
     @PostMapping
     public ResponseEntity<CredentialsResp> register(@Valid @RequestBody TraineeRegisterReq req){
-        var created = facade.createTraineeProfile(req.firstName, req.lastName, true, req.dateOfBirth, req.address);
+        var created = facade.createTraineeProfile(
+                req.firstName,
+                req.lastName,
+                req.isActive,       // <-- true-ის ნაცვლად request-დან
+                req.dateOfBirth,
+                req.address
+        );
         return ResponseEntity.ok(new CredentialsResp(created.user().getUsername(), created.rawPassword()));
     }
 

@@ -23,8 +23,17 @@ public class TrainingController {
     @ApiOperation("Add training")
     @PostMapping
     public ResponseEntity<Void> add(@Valid @RequestBody AddTrainingReq req,
-                                    @RequestParam String authUser, @RequestParam String authPass){
-        facade.addTraining(authUser, authPass, req.traineeUsername, req.trainerUsername, req.trainingName, null, req.trainingDate, req.durationMinutes);
+                                    @RequestParam("authUser") String authUser,
+                                    @RequestParam("authPass") String authPass) {
+        facade.addTraining(
+                authUser, authPass,
+                req.traineeUsername,
+                req.trainerUsername,
+                req.trainingName,
+                req.trainingTypeName,
+                req.trainingDate,
+                req.durationMinutes
+        );
         return ResponseEntity.ok().build();
     }
 

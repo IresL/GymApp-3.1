@@ -2,6 +2,12 @@ package com.gym.gymapp.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+import java.time.LocalDate;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -12,6 +18,7 @@ public class RegistrationDtos {
         @NotBlank public String lastName;
         public LocalDate dateOfBirth;
         public String address;
+        public boolean isActive = true;
     }
     public static class TrainerRegisterReq {
         @NotBlank public String firstName;
@@ -54,7 +61,11 @@ public class RegistrationDtos {
         @NotBlank public String traineeUsername;
         @NotBlank public String trainerUsername;
         @NotBlank public String trainingName;
-        @NotNull public java.time.LocalDate trainingDate;
-        @NotNull public Integer durationMinutes;
+        @NotBlank public String trainingTypeName;   // ← ეს სახელით უნდა მოვიდეს JSON-ში
+        @NotNull
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+        public LocalDate trainingDate;              // ← ISO yyyy-MM-dd
+        @NotNull @Min(1)
+        public Integer durationMinutes;
     }
 }
