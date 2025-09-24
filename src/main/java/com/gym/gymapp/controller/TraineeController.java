@@ -1,83 +1,55 @@
 package com.gym.gymapp.controller;
 
-import com.gym.gymapp.dto.RegistrationDtos.*;
+import com.gym.gymapp.dto.RegistrationDtos;
 import com.gym.gymapp.facade.GymFacade;
-import com.gym.gymapp.model.Trainee;
-import com.gym.gymapp.model.Trainer;
-import io.swagger.annotations.Api;
-import io.swagger.annotations.ApiOperation;
+import com.gym.gymapp.service.UserService;
+import io.swagger.annotations.*;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Map;
+import java.net.URI;
 
-@Api(tags = "Trainees")
 @RestController
 @RequestMapping("/api/trainees")
+@Api(tags = "Trainees")
 public class TraineeController {
-    private final GymFacade facade;
-    public TraineeController(GymFacade facade) { this.facade = facade; }
 
-    @ApiOperation("Trainee registration")
+    private final GymFacade facade;
+
+    public TraineeController(GymFacade facade) {
+        this.facade = facade;
+    }
+
+    public static record CreatedUserDto(String username, String firstTimePassword) {}
+
     @PostMapping
-    public ResponseEntity<CredentialsResp> register(@Valid @RequestBody TraineeRegisterReq req){
-        var created = facade.createTraineeProfile(
+    @ApiOperation("Register trainee (returns username + first-time password)")
+    @ApiResponses({
+            @ApiResponse(code = 201, message = "Trainee created"),
+            @ApiResponse(code = 400, message = "Bad request / validation error"),
+            @ApiResponse(code = 401, message = "Unauthorized"),
+            @ApiResponse(code = 409, message = "Conflict"),
+            @ApiResponse(code = 500, message = "Server error")
+    })
+    @ApiImplicitParams({
+            @ApiImplicitParam(name = "X-Auth-User", value = "Auth username", required = true, paramType = "header", dataTypeClass = String.class),
+            @ApiImplicitParam(name = "X-Auth-Pass", value = "Auth password", required = true, paramType = "header", dataTypeClass = String.class)
+    })
+    public ResponseEntity<CreatedUserDto> register(
+            @Valid @RequestBody RegistrationDtos.TraineeRegisterReq req,
+            @RequestHeader("X-Auth-User") String authUser,
+            @RequestHeader("X-Auth-Pass") String authPass
+    ) {
+        UserService.CreatedUser created = facade.createTraineeProfile(
                 req.firstName,
                 req.lastName,
-                req.isActive,       // <-- true-ის ნაცვლად request-დან
+                req.isActive,
                 req.dateOfBirth,
                 req.address
         );
-        return ResponseEntity.ok(new CredentialsResp(created.user().getUsername(), created.rawPassword()));
-    }
-
-    @ApiOperation("Get trainee profile")
-    @GetMapping("/{username}")
-    public ResponseEntity<Trainee> profile(@PathVariable String username,
-                                           @RequestParam String authUser,
-                                           @RequestParam String authPass){
-        return ResponseEntity.ok(facade.getTraineeProfile(authUser, authPass, username));
-    }
-
-    @ApiOperation("Update trainee profile")
-    @PutMapping
-    public ResponseEntity<Trainee> update(@Valid @RequestBody UpdateTraineeReq req,
-                                          @RequestParam String authUser, @RequestParam String authPass){
-        Trainee t = facade.updateTraineeProfile(authUser, authPass, req.username, req.dateOfBirth, req.address);
-        if (req.isActive != null) {
-            facade.setTraineeActive(authUser, authPass, req.username, req.isActive);
-            t.getUser().setIsActive(req.isActive);
-        }
-        return ResponseEntity.ok(t);
-    }
-
-    @ApiOperation("Delete trainee profile")
-    @DeleteMapping("/{username}")
-    public ResponseEntity<Void> delete(@PathVariable String username,
-                                       @RequestParam String authUser, @RequestParam String authPass){
-        facade.deleteTraineeByUsername(authUser, authPass, username);
-        return ResponseEntity.ok().build();
-    }
-
-    @ApiOperation("Active trainers not assigned to trainee")
-    @GetMapping("/{username}/trainers/available")
-    public ResponseEntity<List<Trainer>> available(@PathVariable String username,
-                                                   @RequestParam String authUser, @RequestParam String authPass){
-        return ResponseEntity.ok(facade.listActiveNotAssignedTrainers(authUser, authPass, username));
-    }
-
-    @ApiOperation("Update trainee's trainer list (idempotent)")
-    @PutMapping("/{username}/trainers")
-    public ResponseEntity<Map<String, Object>> updateTrainers(@PathVariable String username,
-                                                              @Valid @RequestBody UpdateTraineeTrainersReq req,
-                                                              @RequestParam String authUser, @RequestParam String authPass){
-        if (!username.equalsIgnoreCase(req.traineeUsername)) {
-            throw new IllegalArgumentException("Path username and body traineeUsername must match");
-        }
-        facade.updateTraineeTrainers(authUser, authPass, req.traineeUsername, req.trainers);
-        return ResponseEntity.ok(Map.of("updated", req.trainers.size()));
+        CreatedUserDto body = new CreatedUserDto(created.user().getUsername(), created.rawPassword());
+        URI location = URI.create("/api/trainees/" + created.user().getUsername());
+        return ResponseEntity.created(location).body(body);
     }
 }

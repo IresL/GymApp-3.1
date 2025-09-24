@@ -1,31 +1,46 @@
 package com.gym.gymapp.controller;
 
-import com.gym.gymapp.dto.RegistrationDtos.AddTrainingReq;
+import com.gym.gymapp.dto.RegistrationDtos;
 import com.gym.gymapp.facade.GymFacade;
 import com.gym.gymapp.model.Training;
-import io.swagger.annotations.Api;
-import io.swagger.annotations.ApiOperation;
+import io.swagger.annotations.*;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Map;
+import java.net.URI;
 
-@Api(tags = "Trainings")
 @RestController
 @RequestMapping("/api/trainings")
+@Api(tags = "Trainings")
 public class TrainingController {
-    private final GymFacade facade;
-    public TrainingController(GymFacade facade) { this.facade = facade; }
 
-    @ApiOperation("Add training")
+    private final GymFacade facade;
+
+    public TrainingController(GymFacade facade) {
+        this.facade = facade;
+    }
+
     @PostMapping
-    public ResponseEntity<Void> add(@Valid @RequestBody AddTrainingReq req,
-                                    @RequestParam("authUser") String authUser,
-                                    @RequestParam("authPass") String authPass) {
-        facade.addTraining(
+    @ApiOperation("Add training")
+    @ApiResponses({
+            @ApiResponse(code = 201, message = "Training created"),
+            @ApiResponse(code = 400, message = "Bad request / validation error"),
+            @ApiResponse(code = 401, message = "Unauthorized"),
+            @ApiResponse(code = 404, message = "Related entity not found"),
+            @ApiResponse(code = 409, message = "Conflict"),
+            @ApiResponse(code = 500, message = "Server error")
+    })
+    @ApiImplicitParams({
+            @ApiImplicitParam(name = "X-Auth-User", value = "Auth username", required = true, paramType = "header", dataTypeClass = String.class),
+            @ApiImplicitParam(name = "X-Auth-Pass", value = "Auth password", required = true, paramType = "header", dataTypeClass = String.class)
+    })
+    public ResponseEntity<Void> add(
+            @Valid @RequestBody RegistrationDtos.AddTrainingReq req,
+            @RequestHeader("X-Auth-User") String authUser,
+            @RequestHeader("X-Auth-Pass") String authPass
+    ) {
+        Training created = facade.addTraining(
                 authUser, authPass,
                 req.traineeUsername,
                 req.trainerUsername,
@@ -34,27 +49,7 @@ public class TrainingController {
                 req.trainingDate,
                 req.durationMinutes
         );
-        return ResponseEntity.ok().build();
-    }
-
-    @ApiOperation("Get trainee trainings")
-    @GetMapping("/trainee/{username}")
-    public ResponseEntity<List<Training>> traineeTrainings(@PathVariable String username,
-                                                           @RequestParam String authUser, @RequestParam String authPass,
-                                                           @RequestParam(required=false) LocalDate from,
-                                                           @RequestParam(required=false) LocalDate to,
-                                                           @RequestParam(required=false) String trainerName,
-                                                           @RequestParam(required=false) String trainingType){
-        return ResponseEntity.ok(facade.getTraineeTrainings(authUser, authPass, username, from, to, trainerName, trainingType));
-    }
-
-    @ApiOperation("Get trainer trainings")
-    @GetMapping("/trainer/{username}")
-    public ResponseEntity<List<Training>> trainerTrainings(@PathVariable String username,
-                                                           @RequestParam String authUser, @RequestParam String authPass,
-                                                           @RequestParam(required=false) LocalDate from,
-                                                           @RequestParam(required=false) LocalDate to,
-                                                           @RequestParam(required=false) String traineeName){
-        return ResponseEntity.ok(facade.getTrainerTrainings(authUser, authPass, username, from, to, traineeName));
+        URI location = URI.create("/api/trainings/" + created.getId());
+        return ResponseEntity.created(location).build();
     }
 }

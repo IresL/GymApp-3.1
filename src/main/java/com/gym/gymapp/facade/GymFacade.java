@@ -130,4 +130,9 @@ public class GymFacade {
     public void updateTraineeTrainers(String authUser, String authPass, String traineeUsername, List<String> trainerUsernames) {
         traineeService.updateTrainers(authUser, authPass, traineeUsername, trainerUsernames);
     }
+    public void changePassword(String authUser, String authPass,
+                               String username, String oldPassword, String newPassword) {
+        authService.requireAuth(authUser, authPass);
+        userService.changePassword(username, oldPassword, newPassword);
+    }
 }

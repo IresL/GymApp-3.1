@@ -1,44 +1,55 @@
 package com.gym.gymapp.controller;
 
-import com.gym.gymapp.dto.RegistrationDtos.*;
+import com.gym.gymapp.dto.RegistrationDtos;
 import com.gym.gymapp.facade.GymFacade;
-import com.gym.gymapp.model.Trainer;
-import io.swagger.annotations.Api;
-import io.swagger.annotations.ApiOperation;
+import com.gym.gymapp.service.UserService;
+import io.swagger.annotations.*;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-@Api(tags = "Trainers")
+import java.net.URI;
+
 @RestController
 @RequestMapping("/api/trainers")
+@Api(tags = "Trainers")
 public class TrainerController {
+
     private final GymFacade facade;
-    public TrainerController(GymFacade facade) { this.facade = facade; }
 
-    @ApiOperation("Trainer registration")
+    public TrainerController(GymFacade facade) {
+        this.facade = facade;
+    }
+
+    public static record CreatedUserDto(String username, String firstTimePassword) {}
+
     @PostMapping
-    public ResponseEntity<CredentialsResp> register(@Valid @RequestBody TrainerRegisterReq req){
-        var created = facade.createTrainerProfile(req.firstName, req.lastName, true, req.specialization);
-        return ResponseEntity.ok(new CredentialsResp(created.user().getUsername(), created.rawPassword()));
-    }
-
-    @ApiOperation("Get trainer profile")
-    @GetMapping("/{username}")
-    public ResponseEntity<Trainer> profile(@PathVariable String username,
-                                           @RequestParam String authUser, @RequestParam String authPass){
-        return ResponseEntity.ok(facade.getTrainerProfile(authUser, authPass, username));
-    }
-
-    @ApiOperation("Update trainer profile (specialization is read-only)")
-    @PutMapping
-    public ResponseEntity<Trainer> update(@Valid @RequestBody UpdateTrainerReq req,
-                                          @RequestParam String authUser, @RequestParam String authPass) {
-        Trainer t = facade.updateTrainerProfile(authUser, authPass, req.username, req.specialization);
-        if (req.isActive != null) {
-            facade.setTrainerActive(authUser, authPass, req.username, req.isActive);
-            t.getUser().setIsActive(req.isActive);
-        }
-        return ResponseEntity.ok(t);
+    @ApiOperation("Register trainer (returns username + first-time password)")
+    @ApiResponses({
+            @ApiResponse(code = 201, message = "Trainer created"),
+            @ApiResponse(code = 400, message = "Bad request / validation error"),
+            @ApiResponse(code = 401, message = "Unauthorized"),
+            @ApiResponse(code = 404, message = "Specialization not found"),
+            @ApiResponse(code = 409, message = "Conflict"),
+            @ApiResponse(code = 500, message = "Server error")
+    })
+    @ApiImplicitParams({
+            @ApiImplicitParam(name = "X-Auth-User", value = "Auth username", required = true, paramType = "header", dataTypeClass = String.class),
+            @ApiImplicitParam(name = "X-Auth-Pass", value = "Auth password", required = true, paramType = "header", dataTypeClass = String.class)
+    })
+    public ResponseEntity<CreatedUserDto> register(
+            @Valid @RequestBody RegistrationDtos.TrainerRegisterReq req,
+            @RequestHeader("X-Auth-User") String authUser,
+            @RequestHeader("X-Auth-Pass") String authPass
+    ) {
+        UserService.CreatedUser created = facade.createTrainerProfile(
+                req.firstName,
+                req.lastName,
+                req.isActive,
+                req.specializationName
+        );
+        CreatedUserDto body = new CreatedUserDto(created.user().getUsername(), created.rawPassword());
+        URI location = URI.create("/api/trainers/" + created.user().getUsername());
+        return ResponseEntity.created(location).body(body);
     }
 }
